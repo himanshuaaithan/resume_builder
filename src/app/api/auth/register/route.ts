@@ -51,9 +51,14 @@ export async function POST(req: NextRequest) {
 
         response.cookies.set('token', token, {
             httpOnly: true,
+            secure:process.env.NODE_ENV === 'production',
             maxAge: 60 * 60 * 24 * 7,
             path: '/'
         })
+
+        console.log('Cookie:',response.cookies.get('token'))
+
+        console.log('Set-Cookie:',response.headers.get('set-cookie'))
 
         return response
     } catch (error) {

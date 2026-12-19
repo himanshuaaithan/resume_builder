@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
 
         response.cookies.set('token', token, {
             httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
             maxAge: 60 * 60 * 24 * 7,
             path: '/'
         })
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
     } catch (error) {
         console.log("Register Error:", error);
         return NextResponse.json({
-            success: true,
+            success: false,
             message: 'somting went worng while login',
         }, {
             status: 500
