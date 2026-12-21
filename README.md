@@ -20,6 +20,24 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Generate resume content with AI
+
+Send a `PATCH` request to `/api/ai/resumeUpdate/{resumeId}` with the user's `token` cookie. The `task` selects the tool:
+
+```json
+{ "task": "skills", "role": "Java Developer" }
+```
+
+Other supported payloads:
+
+```json
+{ "task": "summary", "role": "Java Developer", "experience": "3 years" }
+{ "task": "education_description", "degree": "B.Tech Computer Science", "batch": "2024", "educationIndex": 0 }
+{ "task": "project_description", "title": "Inventory API", "techStack": ["Java", "Spring Boot"] }
+```
+
+Generated skills are saved as a string array in `skills`. Summary text is saved to the existing `summery` field. Education descriptions update the entry at `educationIndex` (or an existing entry with the matching `degree`). Project descriptions update a project with the same title or create a new project entry.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

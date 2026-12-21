@@ -1,5 +1,4 @@
 import { iResume } from "@/types/resume.types";
-import { profile } from "console";
 import mongoose from "mongoose";
 
 const resumeSchema = new mongoose.Schema<iResume>({
@@ -82,6 +81,10 @@ const resumeSchema = new mongoose.Schema<iResume>({
             type: String,
             default: ''
         },
+        techStack: {
+            type: [String],
+            default: []
+        },
         githubUrl: {
             type: String,
             default: ''
@@ -93,8 +96,8 @@ const resumeSchema = new mongoose.Schema<iResume>({
     }],
 
     skills: {
-        category: String,
-        skills: []
+        type: [String],
+        default: []
     }
 })
 

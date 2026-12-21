@@ -1,36 +1,44 @@
-import { openAI } from "@/lib/ai.chat";
+import { openAI, ResumeAiInputError } from "@/lib/ai.chat";
 import { connectToDb } from "@/lib/mongoDb";
 import { verifyToken } from "@/middelware/generateToken";
 import resumeModel from "@/models/resume.model";
 import { apiRespone } from "@/types/apiResponse.types";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { success } from "zod";
+import mongoose from "mongoose";
+import { IEducation, IProject } from "@/types/resume.types";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ resumeId: string }> }) {
     try {
+        await connectToDb();
 
-        await connectToDb()
-
-        const body = await req.json()
-
-        const { section, data } = body
-        console.log(`this is body data`, section, data)
-
+        const body = await req.json();
+        const { section, data } = body;
         const { resumeId } = await params;
-        console.log(`this is resuemId ---------> ${resumeId}`)
+        const token = (await cookies()).get("token")?.value;
 
-        const cookieStore = await cookies()
-        const token = cookieStore.get('token')?.value
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Authentication required" }, { status: 401 });
+        }
 
-        const user = await verifyToken(token!)
+        const userId = await verifyToken(token);
+        if (typeof userId !== "string") {
+            return NextResponse.json({ success: false, message: "Invalid authentication token" }, { status: 401 });
+        }
 
-        console.log(`this is user from token -----> ${user}`)
+        if (typeof section !== "string" || !["personalInfo", "education", "experience", "projects", "skills", "summery", "summary"].includes(section)) {
+            return NextResponse.json({ success: false, message: "Invalid resume section" }, { status: 400 });
+        }
 
-        const resume = await resumeModel.findOneAndUpdate({ _id: resumeId },
+        if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+            return NextResponse.json({ success: false, message: "Invalid resume ID" }, { status: 400 });
+        }
+
+        const resumeSection = section === "summary" ? "summery" : section;
+        const resume = await resumeModel.findOneAndUpdate({ _id: resumeId, userId },
             {
                 $set: {
-                    [section]: data
+                    [resumeSection]: data
                 }
             },
             {
@@ -48,22 +56,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ res
 
         return NextResponse.json<apiRespone>({
             success: true,
-            message: "resume update succesfully",
+            message: "Resume updated successfully",
             data: resume
         }, {
             status: 200
         })
     } catch (error) {
+        console.error("Resume update failed:", error);
         return NextResponse.json({
-            success: true,
-            message: "somthing went worng while update resume",
-            error
+            success: false,
+            message: "Something went wrong while updating the resume"
         }, {
-            status: 400
+            status: 500
         })
     }
-
-
 }
 
 export async function PATCH(
@@ -75,37 +81,90 @@ export async function PATCH(
 
         const { resumeId } = await params;
         const body = await req.json();
+        const token = (await cookies()).get("token")?.value;
 
-        console.log(`genrateing respoen`)
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Authentication required" }, { status: 401 });
+        }
+
+        const userId = await verifyToken(token);
+        if (typeof userId !== "string") {
+            return NextResponse.json({ success: false, message: "Invalid authentication token" }, { status: 401 });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(resumeId)) {
+            return NextResponse.json({ success: false, message: "Invalid resume ID" }, { status: 400 });
+        }
+
+        const resume = await resumeModel.findOne({ _id: resumeId, userId });
+        if (!resume) {
+            return NextResponse.json({ success: false, message: "Resume not found" }, { status: 404 });
+        }
+
         const aiResponse = await openAI(body);
-        console.log(`response aa gyaaaaaaaaaaa ------>>>>> ${aiResponse}`)
-        
-        
-        console.log(`now resume updating `)
-        const updatedResume = await resumeModel.findByIdAndUpdate(
-            resumeId,
-            {
-                $set: {
-                   [body.task]:aiResponse
-                }
-            },
-            {
-                returnDocument: "after"
+        const task = String(body.task).trim().toLowerCase().replace(/[\s-]+/g, "_");
+
+        if (["skills", "skill", "create_skills"].includes(task)) {
+            if (!Array.isArray(aiResponse)) {
+                throw new Error("The skills tool did not return a skills array.");
             }
-        );
+            resume.skills = aiResponse;
+        } else if (["summary", "summery", "resume_summary", "create_resume_summary"].includes(task)) {
+            if (typeof aiResponse !== "string") {
+                throw new Error("The summary tool did not return text.");
+            }
+            resume.summery = aiResponse;
+        } else if (["project", "project_des", "project_description", "create_project_description"].includes(task)) {
+            if (typeof aiResponse !== "string") {
+                throw new Error("The project-description tool did not return text.");
+            }
 
-        console.log("UPDATED RESUME:", updatedResume);
+            const title = String(body.title).trim();
+            const projectIndex = resume.projects.findIndex(
+                (project: IProject) => project.title.trim().toLowerCase() === title.toLowerCase()
+            );
+            if (projectIndex >= 0) {
+                resume.projects[projectIndex].description = aiResponse;
+            } else {
+                resume.projects.push({
+                    title,
+                    description: aiResponse,
+                    techStack: Array.isArray(body.techStack) ? body.techStack : [],
+                    githubUrl: typeof body.githubUrl === "string" ? body.githubUrl : "",
+                    liveUrl: typeof body.liveUrl === "string" ? body.liveUrl : ""
+                });
+            }
+        } else {
+            if (typeof aiResponse !== "string") {
+                throw new Error("The education-description tool did not return text.");
+            }
 
-        return NextResponse.json({
-            success: true,
-            data: updatedResume
-        });
+            const requestedIndex = body.educationIndex;
+            const educationIndex = Number.isInteger(requestedIndex)
+                ? requestedIndex
+                : resume.education.findIndex(
+                    (education: IEducation) => education.degree.trim().toLowerCase() === String(body.degree).trim().toLowerCase()
+                );
+
+            if (educationIndex < 0 || educationIndex >= resume.education.length) {
+                return NextResponse.json({
+                    success: false,
+                    message: "No matching education entry found. Send educationIndex or an existing degree."
+                }, { status: 400 });
+            }
+
+            resume.education[educationIndex].description = aiResponse;
+        }
+
+        const updatedResume = await resume.save();
+
+        return NextResponse.json({ success: true, data: updatedResume, generated: aiResponse });
 
     } catch (error) {
+        console.error("AI resume update failed:", error);
         return NextResponse.json({
             success: false,
-            message: "Something went wrong",
-            error
-        }, { status: 500 });
+            message: error instanceof Error ? error.message : "Something went wrong while generating resume content"
+        }, { status: error instanceof ResumeAiInputError ? 400 : 500 });
     }
 }

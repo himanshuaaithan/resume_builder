@@ -33,19 +33,13 @@ export interface IProject {
     liveUrl: string
 }
 
-export interface ISkill {
-    category: string;
-    skills: string[];
-}
-
-
 export interface iResume {
     userId: mongoose.Types.ObjectId;
     personalInfo: IPersonalInfo;
     education: IEducation[];
     experience: IExperience[];
     projects: IProject[];
-    skills: ISkill[];
+    skills: string[];
     createdAt?: Date;
     updatedAt?: Date;
     summery:string
