@@ -48,4 +48,5 @@ export interface iResume {
     skills: ISkill[];
     createdAt?: Date;
     updatedAt?: Date;
+    summery:string
 }

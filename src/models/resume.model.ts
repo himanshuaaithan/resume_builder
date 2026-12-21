@@ -9,7 +9,10 @@ const resumeSchema = new mongoose.Schema<iResume>({
         required: true,
         index: true
     },
-
+    summery:{
+        type:String,
+        default:''
+    },
     personalInfo: {
         name: {
             type: String,
@@ -86,7 +89,7 @@ const resumeSchema = new mongoose.Schema<iResume>({
         liveUrl: {
             type: String,
             default: ''
-        }
+        },
     }],
 
     skills: {

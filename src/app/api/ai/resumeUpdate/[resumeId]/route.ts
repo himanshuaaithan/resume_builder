@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { success } from "zod";
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ resumeId: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ resumeId: string }> }) {
     try {
 
         await connectToDb()
@@ -15,7 +15,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
         const body = await req.json()
 
         const { section, data } = body
-        console.log(`this is body data`,section,data)
+        console.log(`this is body data`, section, data)
 
         const { resumeId } = await params;
         console.log(`this is resuemId ---------> ${resumeId}`)
@@ -66,3 +66,46 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ re
 
 }
 
+export async function PATCH(
+    req: NextRequest,
+    { params }: { params: Promise<{ resumeId: string }> }
+) {
+    try {
+        await connectToDb();
+
+        const { resumeId } = await params;
+        const body = await req.json();
+
+        console.log(`genrateing respoen`)
+        const aiResponse = await openAI(body);
+        console.log(`response aa gyaaaaaaaaaaa ------>>>>> ${aiResponse}`)
+        
+        
+        console.log(`now resume updating `)
+        const updatedResume = await resumeModel.findByIdAndUpdate(
+            resumeId,
+            {
+                $set: {
+                   [body.task]:aiResponse
+                }
+            },
+            {
+                returnDocument: "after"
+            }
+        );
+
+        console.log("UPDATED RESUME:", updatedResume);
+
+        return NextResponse.json({
+            success: true,
+            data: updatedResume
+        });
+
+    } catch (error) {
+        return NextResponse.json({
+            success: false,
+            message: "Something went wrong",
+            error
+        }, { status: 500 });
+    }
+}
