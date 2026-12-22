@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateToken } from "@/middelware/generateToken";
 import { connectToDb } from "@/lib/mongoDb";
 
+
 export async function POST(req: NextRequest) {
     try {
 
