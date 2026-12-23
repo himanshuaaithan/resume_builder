@@ -18,9 +18,9 @@ export async function POST(req: NextRequest) {
 
         if (!token) return NextResponse.json<apiRespone>({
             success: false,
-            message: 'token not found'
+            message: 'Authentication required. Please log in.'
         }, {
-            status: 404
+            status: 401
         })
 
         const user = await verifyToken(token)

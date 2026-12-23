@@ -4,7 +4,7 @@
 import React from 'react'
 import { useState } from 'react'
 import axios from 'axios'
-import Link  from 'next/link'
+import Link from 'next/link'
 import {
     User,
     Mail,
@@ -14,6 +14,9 @@ import {
     Sparkles
 } from 'lucide-react'
 
+import { getUserData } from '@/context/user.data'
+import { useRouter } from 'next/navigation'
+
 type Props = {}
 
 const Page = (props: Props) => {
@@ -21,7 +24,7 @@ const Page = (props: Props) => {
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
-
+    const router = useRouter()
 
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -33,6 +36,9 @@ const Page = (props: Props) => {
                 password: password
             })
             console.log(data)
+            // Update user data in context
+            getUserData(data.data)
+            router.push('/ui/dashboard')
         } catch (err) {
             console.log(err)
         }

@@ -5,6 +5,9 @@ import React from 'react'
 import { useState } from 'react'
 import axios from 'axios'
 import Link from 'next/link'
+import useNavigate from 'next/navigation'
+import {useRouter} from 'next/navigation'
+import {getUserData} from '@/context/user.data'
 
 
 import {
@@ -22,8 +25,9 @@ const Page = (props: Props) => {
 
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const router = useRouter();
 
-
+  
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
         try {
@@ -31,7 +35,8 @@ const Page = (props: Props) => {
                 email: email,
                 password: password
             })
-            console.log(data)
+            getUserData(data.data)
+            router.push('/ui/dashboard')
         } catch (err) {
             console.log(err)
         }
